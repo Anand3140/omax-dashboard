@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0b1628" />
+  <title>Loans — Omax Automation</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+</head>
+<body>
+
+<div class="auth-loading" id="authLoading">
+  <div class="auth-loading-logo">⚡ Omax Automation</div>
+  <div class="auth-loading-spin"></div>
+</div>
+
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark"><img src="../assets/logo.png" alt="Omax" onerror="this.style.display='none';this.parentElement.textContent='⚡'" style="width:24px;height:24px;object-fit:contain;filter:brightness(0) invert(1)"></div>
+    <div class="logo-text"><h1>Omax Automation</h1><div class="logo-tag">Control Panel</div></div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Navigation</div>
+    <a href="../index.html"             class="nav-link"><span class="nav-icon">🏠</span> Dashboard</a>
+    <a href="loans.html"                class="nav-link active"><span class="nav-icon">💰</span> Loans</a>
+    <a href="inventory.html"            class="nav-link"><span class="nav-icon">📦</span> Inventory & Sales</a>
+    <a href="subscriptions.html"        class="nav-link"><span class="nav-icon">📅</span> Subscriptions</a>
+    <a href="expenses.html"             class="nav-link"><span class="nav-icon">💸</span> Expenses</a>
+    <div class="nav-section-label" style="margin-top:12px">Account</div>
+    <a href="#" class="nav-link" onclick="doLogout(event)"><span class="nav-icon">🚪</span> Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <div class="user-info">
+        <div class="user-name" id="userName">…</div>
+        <div class="user-role" id="userEmail">—</div>
+      </div>
+      <button class="logout-btn" onclick="doLogout(event)">🚪</button>
+    </div>
+  </div>
+</aside>
+
+<main class="main" id="mainContent" style="display:none">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      <div class="page-title">💰 Loan Management</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-primary" onclick="openModal('loanModal')">+ Add Loan</button>
+    </div>
+  </header>
+
+  <div class="content">
+
+    <!-- Summary -->
+    <div class="summary-strip">
+      <div class="summary-item">
+        <div class="s-label">Total Borrowed</div>
+        <div class="s-value" id="loanTotal">—</div>
+      </div>
+      <div class="summary-item">
+        <div class="s-label">Interest Accrued</div>
+        <div class="s-value text-warning" id="loanInterestTotal">—</div>
+      </div>
+      <div class="summary-item">
+        <div class="s-label">Total Paid</div>
+        <div class="s-value text-success" id="loanPaid">—</div>
+      </div>
+      <div class="summary-item">
+        <div class="s-label">Outstanding</div>
+        <div class="s-value text-danger" id="loanRemaining">—</div>
+      </div>
+    </div>
+
+    <!-- Interest explainer -->
+    <div class="interest-info-box mb-5">
+      <div class="interest-label">ℹ How Interest is Calculated (Monthly Basis)</div>
+      <div style="margin-top:6px;color:var(--text);font-size:0.88rem">
+        <strong>Monthly Interest</strong> = (Principal × Rate%) ÷ 100
+        &nbsp;&nbsp;|&nbsp;&nbsp;
+        <strong>Total Interest</strong> = Monthly Interest × Months elapsed
+        <br>
+        <span class="text-muted" style="font-size:0.78rem;margin-top:4px;display:block">Updates automatically · Based on exact months since loan start date</span>
+      </div>
+    </div>
+
+    <!-- Table card -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">All Loans <span id="loanCountBadge" class="badge badge--blue" style="margin-left:6px">0</span></div>
+        <div class="filter-tabs">
+          <button class="filter-tab active" data-lfilter="all">All</button>
+          <button class="filter-tab" data-lfilter="pending">Pending</button>
+          <button class="filter-tab" data-lfilter="partial">Partial</button>
+          <button class="filter-tab" data-lfilter="paid">Paid</button>
+        </div>
+      </div>
+      <div class="card-body no-pad">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Principal</th>
+                <th>Rate/Month</th>
+                <th>Interest (accrued)</th>
+                <th>Total Payable</th>
+                <th>Paid</th>
+                <th>Remaining</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="loanTableBody">
+              <tr><td colspan="9" class="empty-state"><span class="empty-state-icon">💰</span>No loans yet</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <div class="bottom-nav-inner">
+    <a href="../index.html"     class="bottom-nav-item"><span class="bnav-icon">🏠</span>Home</a>
+    <a href="loans.html"        class="bottom-nav-item active"><span class="bnav-icon">💰</span>Loans</a>
+    <a href="inventory.html"    class="bottom-nav-item"><span class="bnav-icon">📦</span>Stock</a>
+    <a href="subscriptions.html" class="bottom-nav-item"><span class="bnav-icon">📅</span>Subs</a>
+    <a href="expenses.html"     class="bottom-nav-item"><span class="bnav-icon">💸</span>Expenses</a>
+  </div>
+</nav>
+
+<!-- Add Loan Modal -->
+<div class="modal-overlay" id="loanModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">💰 Add New Loan</div>
+      <button class="modal-close" onclick="closeModal('loanModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="loanForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Source / Lender <span class="req">*</span></label>
+            <input type="text" id="loanSource" class="form-control" placeholder="Bank / Person name" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Principal Amount (₹) <span class="req">*</span></label>
+            <input type="number" id="loanAmount" class="form-control" placeholder="100000" min="1" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Loan Start Date <span class="req">*</span></label>
+            <input type="date" id="loanDate" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Interest Rate (% per year)</label>
+            <input type="number" id="loanInterest" class="form-control" placeholder="12" step="0.1" min="0" />
+            <div class="form-hint">Leave blank for 0% (interest-free)</div>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notes</label>
+          <textarea id="loanNotes" class="form-control" rows="2" placeholder="Any additional notes…"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('loanModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Loan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Record Payment Modal -->
+<div class="modal-overlay" id="paymentModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">💳 Record Payment</div>
+      <button class="modal-close" onclick="closeModal('paymentModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="payLoanId" />
+      <p style="font-weight:700;font-size:1rem;margin-bottom:10px" id="payLoanName"></p>
+      <div id="payLoanDetails" class="interest-info-box" style="font-size:0.82rem;margin-bottom:16px"></div>
+      <form id="paymentForm">
+        <div class="form-group">
+          <label class="form-label">Payment Amount (₹) <span class="req">*</span></label>
+          <input type="number" id="payAmount" class="form-control" placeholder="Enter amount" min="1" required />
+          <div class="form-hint">You can make partial payments. Total interest is auto-calculated.</div>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('paymentModal')">Cancel</button>
+          <button type="submit" class="btn btn-success">✓ Record Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="../js/firebase.js"></script>
+<script src="../js/utils.js"></script>
+<script src="../js/authGuard.js"></script>
+<script src="../js/loan.js"></script>
+<script>
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('sidebarOverlay').classList.toggle('open');
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+  }
+  async function doLogout(e) {
+    if (e) e.preventDefault();
+    await auth.signOut();
+    window.location.href = '../login.html';
+  }
+
+  document.getElementById('loanDate').value = Utils.today();
+
+  // Filter tabs
+  document.querySelectorAll('[data-lfilter]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-lfilter]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const f = btn.dataset.lfilter;
+      document.querySelectorAll('#loanTableBody tr[data-status]').forEach(row => {
+        row.style.display = f === 'all' || row.dataset.status === f ? '' : 'none';
+      });
+    });
+  });
+
+  AuthGuard.protect((user) => {
+    document.getElementById('authLoading').style.display = 'none';
+    document.getElementById('mainContent').style.display = 'flex';
+    document.getElementById('mainContent').style.flexDirection = 'column';
+    const email = user.email;
+    const name = email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    document.getElementById('userName').textContent = name;
+    document.getElementById('userEmail').textContent = email;
+    document.getElementById('userAvatar').textContent = name[0].toUpperCase();
+    LoanModule.init();
+  });
+</script>
+</body>
+</html>

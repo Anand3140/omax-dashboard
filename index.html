@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0b1628" />
+  <title>Dashboard — Omax Automation</title>
+  <link rel="stylesheet" href="css/styles.css" />
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- Auth loading screen -->
+<div class="auth-loading" id="authLoading">
+  <div class="auth-loading-logo">⚡ Omax Automation</div>
+  <div class="auth-loading-spin"></div>
+</div>
+
+<!-- Sidebar overlay (mobile) -->
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<!-- Sidebar -->
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark"><img src="assets/logo.png" alt="Omax" onerror="this.style.display='none';this.parentElement.textContent='⚡'" style="width:24px;height:24px;object-fit:contain;filter:brightness(0) invert(1)"></div>
+    <div class="logo-text">
+      <h1>Omax Automation</h1>
+      <div class="logo-tag">Control Panel</div>
+    </div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Navigation</div>
+    <a href="index.html"               class="nav-link active"><span class="nav-icon">🏠</span> Dashboard</a>
+    <a href="pages/loans.html"         class="nav-link"><span class="nav-icon">💰</span> Loans</a>
+    <a href="pages/inventory.html"     class="nav-link"><span class="nav-icon">📦</span> Inventory & Sales</a>
+    <a href="pages/subscriptions.html" class="nav-link"><span class="nav-icon">📅</span> Subscriptions</a>
+    <a href="pages/expenses.html"      class="nav-link"><span class="nav-icon">💸</span> Expenses</a>
+    <div class="nav-section-label" style="margin-top:12px">Account</div>
+    <a href="#" class="nav-link" onclick="doLogout(event)"><span class="nav-icon">🚪</span> Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <div class="user-info">
+        <div class="user-name" id="userName">Loading…</div>
+        <div class="user-role" id="userEmail">—</div>
+      </div>
+      <button class="logout-btn" onclick="doLogout(event)" title="Logout">🚪</button>
+    </div>
+  </div>
+</aside>
+
+<!-- Main Content -->
+<main class="main" id="mainContent" style="display:none">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      <div class="page-title">Dashboard</div>
+    </div>
+    <div class="topbar-right">
+      <span class="topbar-date" id="currentDate"></span>
+      <button class="btn btn-secondary btn-sm" onclick="location.reload()">↻</button>
+    </div>
+  </header>
+
+  <div class="content">
+
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card" style="--kpi-color:#10b981;--kpi-bg:#d1fae5">
+        <div class="kpi-top"><div class="kpi-icon-wrap">📈</div></div>
+        <div class="kpi-label">Total Profit</div>
+        <div class="kpi-value" id="kpiProfit">—</div>
+        <div class="kpi-sub">From all sales</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#3b82f6;--kpi-bg:#eff6ff">
+        <div class="kpi-top"><div class="kpi-icon-wrap">💳</div></div>
+        <div class="kpi-label">Total Sales</div>
+        <div class="kpi-value" id="kpiSales">—</div>
+        <div class="kpi-sub">Revenue earned</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#ef4444;--kpi-bg:#fee2e2">
+        <div class="kpi-top"><div class="kpi-icon-wrap">🏦</div></div>
+        <div class="kpi-label">Loan + Interest</div>
+        <div class="kpi-value" id="kpiLoanRemaining">—</div>
+        <div class="kpi-sub">Outstanding balance</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#f59e0b;--kpi-bg:#fef3c7">
+        <div class="kpi-top"><div class="kpi-icon-wrap">💸</div></div>
+        <div class="kpi-label">Total Expenses</div>
+        <div class="kpi-value" id="kpiExpenses">—</div>
+        <div class="kpi-sub">All categories</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#8b5cf6;--kpi-bg:#ede9fe">
+        <div class="kpi-top"><div class="kpi-icon-wrap">📅</div></div>
+        <div class="kpi-label">Active Subs</div>
+        <div class="kpi-value" id="kpiSubs">—</div>
+        <div class="kpi-sub">Running plans</div>
+      </div>
+      <div class="kpi-card" style="--kpi-color:#06b6d4;--kpi-bg:#cffafe">
+        <div class="kpi-top"><div class="kpi-icon-wrap">📦</div></div>
+        <div class="kpi-label">In Stock</div>
+        <div class="kpi-value" id="kpiStock">—</div>
+        <div class="kpi-sub">Available units</div>
+      </div>
+    </div>
+
+    <!-- Charts Row 1 -->
+    <div class="charts-grid mb-5">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">Revenue & Profit Trend</div>
+          <span class="chart-meta">Last 6 months</span>
+        </div>
+        <div class="chart-body"><canvas id="profitChart"></canvas></div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">Stock Status</div>
+        </div>
+        <div class="chart-body"><canvas id="stockChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Charts Row 2 -->
+    <div class="charts-grid mb-5" style="grid-template-columns:1fr 1fr">
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">Expenses by Category</div>
+        </div>
+        <div class="chart-body"><canvas id="expenseChart"></canvas></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Recent Activity</div>
+          <a href="pages/inventory.html" style="font-size:0.78rem;color:var(--accent);text-decoration:none;font-weight:600">View all →</a>
+        </div>
+        <div class="card-body" id="recentActivity">
+          <p class="text-muted text-center" style="padding:20px 0">Loading…</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Quick Actions</div>
+      </div>
+      <div class="card-body">
+        <div class="flex flex-wrap gap-3">
+          <a href="pages/loans.html"         class="btn btn-secondary">💰 Manage Loans</a>
+          <a href="pages/inventory.html"     class="btn btn-secondary">📦 Inventory</a>
+          <a href="pages/subscriptions.html" class="btn btn-secondary">📅 Subscriptions</a>
+          <a href="pages/expenses.html"      class="btn btn-secondary">💸 Expenses</a>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<!-- Bottom Nav (Mobile) -->
+<nav class="bottom-nav">
+  <div class="bottom-nav-inner">
+    <a href="index.html"               class="bottom-nav-item active">
+      <span class="bnav-icon">🏠</span>Home
+    </a>
+    <a href="pages/loans.html"         class="bottom-nav-item">
+      <span class="bnav-icon">💰</span>Loans
+    </a>
+    <a href="pages/inventory.html"     class="bottom-nav-item">
+      <span class="bnav-icon">📦</span>Stock
+    </a>
+    <a href="pages/subscriptions.html" class="bottom-nav-item">
+      <span class="bnav-icon">📅</span>Subs
+    </a>
+    <a href="pages/expenses.html"      class="bottom-nav-item">
+      <span class="bnav-icon">💸</span>Expenses
+    </a>
+  </div>
+</nav>
+
+<script src="js/firebase.js"></script>
+<script src="js/utils.js"></script>
+<script src="js/authGuard.js"></script>
+<script src="js/dashboard.js"></script>
+<script>
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('sidebarOverlay').classList.toggle('open');
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+  }
+  async function doLogout(e) {
+    if (e) e.preventDefault();
+    await auth.signOut();
+    window.location.href = 'login.html';
+  }
+
+  document.getElementById('currentDate').textContent = new Date().toLocaleDateString('en-IN', {
+    weekday:'short', day:'2-digit', month:'short', year:'numeric'
+  });
+
+  AuthGuard.protect((user) => {
+    // Show content, hide loading
+    document.getElementById('authLoading').style.display = 'none';
+    document.getElementById('mainContent').style.display = 'flex';
+    document.getElementById('mainContent').style.flexDirection = 'column';
+
+    // Set user info in sidebar
+    const email = user.email;
+    const name = email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    document.getElementById('userName').textContent = name;
+    document.getElementById('userEmail').textContent = email;
+    document.getElementById('userAvatar').textContent = name[0].toUpperCase();
+
+    Dashboard.init();
+  });
+</script>
+</body>
+</html>

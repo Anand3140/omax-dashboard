@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0b1628" />
+  <title>Subscriptions — Omax Automation</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+</head>
+<body>
+
+<div class="auth-loading" id="authLoading">
+  <div class="auth-loading-logo">⚡ Omax Automation</div>
+  <div class="auth-loading-spin"></div>
+</div>
+
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark"><img src="../assets/logo.png" alt="Omax" onerror="this.style.display='none';this.parentElement.textContent='⚡'" style="width:24px;height:24px;object-fit:contain;filter:brightness(0) invert(1)"></div>
+    <div class="logo-text"><h1>Omax Automation</h1><div class="logo-tag">Control Panel</div></div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Navigation</div>
+    <a href="../index.html"         class="nav-link"><span class="nav-icon">🏠</span> Dashboard</a>
+    <a href="loans.html"            class="nav-link"><span class="nav-icon">💰</span> Loans</a>
+    <a href="inventory.html"        class="nav-link"><span class="nav-icon">📦</span> Inventory & Sales</a>
+    <a href="subscriptions.html"    class="nav-link active"><span class="nav-icon">📅</span> Subscriptions</a>
+    <a href="expenses.html"         class="nav-link"><span class="nav-icon">💸</span> Expenses</a>
+    <div class="nav-section-label" style="margin-top:12px">Account</div>
+    <a href="#" class="nav-link" onclick="doLogout(event)"><span class="nav-icon">🚪</span> Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <div class="user-info">
+        <div class="user-name" id="userName">…</div>
+        <div class="user-role" id="userEmail">—</div>
+      </div>
+      <button class="logout-btn" onclick="doLogout(event)">🚪</button>
+    </div>
+  </div>
+</aside>
+
+<main class="main" id="mainContent" style="display:none">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      <div class="page-title">📅 Subscriptions</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-primary" onclick="openModal('subModal')">+ Add</button>
+    </div>
+  </header>
+
+  <div class="content">
+    <div class="summary-strip">
+      <div class="summary-item"><div class="s-label">Active</div><div class="s-value text-success" id="subActive">—</div></div>
+      <div class="summary-item"><div class="s-label">Expiring ≤30d</div><div class="s-value text-warning" id="subExpiring">—</div></div>
+      <div class="summary-item"><div class="s-label">Expired</div><div class="s-value text-danger" id="subExpired">—</div></div>
+      <div class="summary-item"><div class="s-label">Total Revenue</div><div class="s-value" id="subRevenue">—</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">All Subscriptions</div>
+        <div class="flex gap-3 items-center flex-wrap">
+          <div class="search-wrap">
+            <span class="search-icon-el">🔍</span>
+            <input type="text" id="subSearch" class="form-control" placeholder="Search…" style="width:190px" />
+          </div>
+          <div class="filter-tabs">
+            <button class="filter-tab active" data-filter="all">All</button>
+            <button class="filter-tab" data-filter="active">Active</button>
+            <button class="filter-tab" data-filter="expiring">Expiring</button>
+            <button class="filter-tab" data-filter="expired">Expired</button>
+          </div>
+        </div>
+      </div>
+      <div class="card-body no-pad">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th><th>Device ID</th><th>Plan</th>
+                <th>Start</th><th>Expiry</th><th>Status</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="subTableBody">
+              <tr><td colspan="7" class="empty-state"><span class="empty-state-icon">📅</span>No subscriptions yet</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<nav class="bottom-nav">
+  <div class="bottom-nav-inner">
+    <a href="../index.html"      class="bottom-nav-item"><span class="bnav-icon">🏠</span>Home</a>
+    <a href="loans.html"         class="bottom-nav-item"><span class="bnav-icon">💰</span>Loans</a>
+    <a href="inventory.html"     class="bottom-nav-item"><span class="bnav-icon">📦</span>Stock</a>
+    <a href="subscriptions.html" class="bottom-nav-item active"><span class="bnav-icon">📅</span>Subs</a>
+    <a href="expenses.html"      class="bottom-nav-item"><span class="bnav-icon">💸</span>Expenses</a>
+  </div>
+</nav>
+
+<!-- Add Subscription Modal -->
+<div class="modal-overlay" id="subModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">📅 Add Subscription</div>
+      <button class="modal-close" onclick="closeModal('subModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="subForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Customer Name <span class="req">*</span></label>
+            <input type="text" id="subCustomer" class="form-control" placeholder="Full name" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Device ID <span class="req">*</span></label>
+            <input type="text" id="subDeviceId" class="form-control" placeholder="e.g. DG_2431" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Plan</label>
+            <select id="subPlan" class="form-control">
+              <option value="Monthly">Monthly</option>
+              <option value="Quarterly">Quarterly</option>
+              <option value="Half-Yearly">Half-Yearly</option>
+              <option value="Annual" selected>Annual</option>
+              <option value="Custom">Custom</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Amount (₹)</label>
+            <input type="number" id="subAmount" class="form-control" placeholder="2000" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Start Date <span class="req">*</span></label>
+            <input type="date" id="subStart" class="form-control" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Expiry Date <span class="req">*</span></label>
+            <input type="date" id="subExpiry" class="form-control" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notes</label>
+          <textarea id="subNotes" class="form-control" rows="2" placeholder="Notes…"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('subModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Subscription</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="../js/firebase.js"></script>
+<script src="../js/utils.js"></script>
+<script src="../js/authGuard.js"></script>
+<script src="../js/subscription.js"></script>
+<script>
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('sidebarOverlay').classList.toggle('open');
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+  }
+  async function doLogout(e) {
+    if (e) e.preventDefault();
+    await auth.signOut();
+    window.location.href = '../login.html';
+  }
+
+  const today = Utils.today();
+  document.getElementById('subStart').value = today;
+  const exp = new Date(); exp.setFullYear(exp.getFullYear() + 1);
+  document.getElementById('subExpiry').value = exp.toISOString().split('T')[0];
+
+  AuthGuard.protect((user) => {
+    document.getElementById('authLoading').style.display = 'none';
+    document.getElementById('mainContent').style.display = 'flex';
+    document.getElementById('mainContent').style.flexDirection = 'column';
+    const email = user.email;
+    const name = email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    document.getElementById('userName').textContent = name;
+    document.getElementById('userEmail').textContent = email;
+    document.getElementById('userAvatar').textContent = name[0].toUpperCase();
+    SubModule.init();
+  });
+</script>
+</body>
+</html>

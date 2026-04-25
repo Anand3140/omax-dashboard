@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0b1628" />
+  <title>Expenses — Omax Automation</title>
+  <link rel="stylesheet" href="../css/styles.css" />
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+</head>
+<body>
+
+<div class="auth-loading" id="authLoading">
+  <div class="auth-loading-logo">⚡ Omax Automation</div>
+  <div class="auth-loading-spin"></div>
+</div>
+
+<div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-mark"><img src="../assets/logo.png" alt="Omax" onerror="this.style.display='none';this.parentElement.textContent='⚡'" style="width:24px;height:24px;object-fit:contain;filter:brightness(0) invert(1)"></div>
+    <div class="logo-text"><h1>Omax Automation</h1><div class="logo-tag">Control Panel</div></div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-section-label">Navigation</div>
+    <a href="../index.html"         class="nav-link"><span class="nav-icon">🏠</span> Dashboard</a>
+    <a href="loans.html"            class="nav-link"><span class="nav-icon">💰</span> Loans</a>
+    <a href="inventory.html"        class="nav-link"><span class="nav-icon">📦</span> Inventory & Sales</a>
+    <a href="subscriptions.html"    class="nav-link"><span class="nav-icon">📅</span> Subscriptions</a>
+    <a href="expenses.html"         class="nav-link active"><span class="nav-icon">💸</span> Expenses</a>
+    <div class="nav-section-label" style="margin-top:12px">Account</div>
+    <a href="#" class="nav-link" onclick="doLogout(event)"><span class="nav-icon">🚪</span> Logout</a>
+  </nav>
+  <div class="sidebar-footer">
+    <div class="sidebar-user">
+      <div class="user-avatar" id="userAvatar">?</div>
+      <div class="user-info">
+        <div class="user-name" id="userName">…</div>
+        <div class="user-role" id="userEmail">—</div>
+      </div>
+      <button class="logout-btn" onclick="doLogout(event)">🚪</button>
+    </div>
+  </div>
+</aside>
+
+<main class="main" id="mainContent" style="display:none">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="hamburger" onclick="toggleSidebar()">☰</button>
+      <div class="page-title">💸 Expenses & Raw Materials</div>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-primary" onclick="openModal('expenseModal')">+ Add</button>
+    </div>
+  </header>
+
+  <div class="content">
+    <div class="summary-strip">
+      <div class="summary-item"><div class="s-label">Total Expenses</div><div class="s-value text-danger" id="expTotal">—</div></div>
+      <div class="summary-item"><div class="s-label">This Month</div><div class="s-value" id="expMonth">—</div></div>
+      <div class="summary-item"><div class="s-label">Raw Materials</div><div class="s-value" id="expRawTotal">—</div></div>
+      <div class="summary-item"><div class="s-label">Total Records</div><div class="s-value" id="expCount">—</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">All Expenses</div>
+        <div class="filter-tabs" id="catFilter">
+          <button class="filter-tab active" data-cat="all">All</button>
+          <button class="filter-tab" data-cat="Raw Material">Raw Material</button>
+          <button class="filter-tab" data-cat="Labour">Labour</button>
+          <button class="filter-tab" data-cat="Transport">Transport</button>
+          <button class="filter-tab" data-cat="Utility">Utility</button>
+          <button class="filter-tab" data-cat="Other">Other</button>
+        </div>
+      </div>
+      <div class="card-body no-pad">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th><th>Supplier</th><th>Category</th>
+                <th>Date</th><th>Qty</th><th>Price/Unit</th><th>Total</th><th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="expenseTableBody">
+              <tr><td colspan="8" class="empty-state"><span class="empty-state-icon">💸</span>No expenses recorded</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<nav class="bottom-nav">
+  <div class="bottom-nav-inner">
+    <a href="../index.html"      class="bottom-nav-item"><span class="bnav-icon">🏠</span>Home</a>
+    <a href="loans.html"         class="bottom-nav-item"><span class="bnav-icon">💰</span>Loans</a>
+    <a href="inventory.html"     class="bottom-nav-item"><span class="bnav-icon">📦</span>Stock</a>
+    <a href="subscriptions.html" class="bottom-nav-item"><span class="bnav-icon">📅</span>Subs</a>
+    <a href="expenses.html"      class="bottom-nav-item active"><span class="bnav-icon">💸</span>Expenses</a>
+  </div>
+</nav>
+
+<!-- Add Expense Modal -->
+<div class="modal-overlay" id="expenseModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">💸 Add Expense</div>
+      <button class="modal-close" onclick="closeModal('expenseModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <form id="expenseForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Item / Description <span class="req">*</span></label>
+            <input type="text" id="expItem" class="form-control" placeholder="e.g. STM32 chips" required />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Supplier</label>
+            <input type="text" id="expSupplier" class="form-control" placeholder="Supplier name" />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Category <span class="req">*</span></label>
+            <select id="expCategory" class="form-control" required>
+              <option value="">Select…</option>
+              <option value="Raw Material">Raw Material</option>
+              <option value="Labour">Labour</option>
+              <option value="Transport">Transport</option>
+              <option value="Utility">Utility</option>
+              <option value="Marketing">Marketing</option>
+              <option value="Equipment">Equipment</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label class="form-label">Date <span class="req">*</span></label>
+            <input type="date" id="expDate" class="form-control" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Quantity <span class="req">*</span></label>
+            <input type="number" id="expQty" class="form-control" placeholder="10" required oninput="calcExpTotal()" />
+          </div>
+          <div class="form-group">
+            <label class="form-label">Price / Unit (₹) <span class="req">*</span></label>
+            <input type="number" id="expPrice" class="form-control" placeholder="150" required oninput="calcExpTotal()" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Total Cost</label>
+          <input type="number" id="expTotalCalc" class="form-control" readonly
+            style="background:var(--bg);font-weight:700;color:var(--danger)" placeholder="Auto-calculated" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Notes</label>
+          <textarea id="expNotes" class="form-control" rows="2" placeholder="Notes…"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" onclick="closeModal('expenseModal')">Cancel</button>
+          <button type="submit" class="btn btn-primary">Add Expense</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="../js/firebase.js"></script>
+<script src="../js/utils.js"></script>
+<script src="../js/authGuard.js"></script>
+<script>
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('sidebarOverlay').classList.toggle('open');
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('sidebarOverlay').classList.remove('open');
+  }
+  async function doLogout(e) {
+    if (e) e.preventDefault();
+    await auth.signOut();
+    window.location.href = '../login.html';
+  }
+
+  function calcExpTotal() {
+    const qty = parseFloat(document.getElementById('expQty').value) || 0;
+    const price = parseFloat(document.getElementById('expPrice').value) || 0;
+    document.getElementById('expTotalCalc').value = qty * price || '';
+  }
+
+  let allExpenses = [], currentCat = 'all';
+
+  function updateSummary() {
+    const total = Utils.sumBy(allExpenses, 'totalCost');
+    const now = new Date();
+    const monthStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}`;
+    const monthTotal = Utils.sumBy(allExpenses.filter(e => (e.date||'').startsWith(monthStr)), 'totalCost');
+    const rawTotal = Utils.sumBy(allExpenses.filter(e => e.category === 'Raw Material'), 'totalCost');
+    const el = (id, v) => { const e = document.getElementById(id); if(e) e.textContent = v; };
+    el('expTotal', Utils.formatCurrency(total));
+    el('expMonth', Utils.formatCurrency(monthTotal));
+    el('expRawTotal', Utils.formatCurrency(rawTotal));
+    el('expCount', allExpenses.length);
+  }
+
+  function renderExpenses() {
+    const tbody = document.getElementById('expenseTableBody');
+    let filtered = currentCat === 'all' ? allExpenses : allExpenses.filter(e => e.category === currentCat);
+    filtered = [...filtered].sort((a, b) => new Date(b.date) - new Date(a.date));
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state"><span class="empty-state-icon">💸</span>No expenses in this category</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = filtered.map(e => `
+      <tr>
+        <td><strong>${e.itemName}</strong>${e.notes ? `<br><small class="text-muted">${e.notes}</small>` : ''}</td>
+        <td>${e.supplier || '—'}</td>
+        <td>${Utils.badge('', e.category)}</td>
+        <td>${Utils.formatDate(e.date)}</td>
+        <td>${e.quantity}</td>
+        <td>${Utils.formatCurrency(e.pricePerUnit)}</td>
+        <td><strong class="text-danger">${Utils.formatCurrency(e.totalCost)}</strong></td>
+        <td><button class="btn btn-sm btn-danger" onclick="deleteExpense('${e.id}')">Delete</button></td>
+      </tr>`).join('');
+  }
+
+  async function deleteExpense(id) {
+    if (!Utils.confirm('Delete this expense?')) return;
+    await DB.delete('expenses', id);
+    Utils.toast('Expense deleted');
+  }
+
+  document.getElementById('expenseForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const qty = parseFloat(document.getElementById('expQty').value);
+    const price = parseFloat(document.getElementById('expPrice').value);
+    const data = {
+      itemName: document.getElementById('expItem').value.trim(),
+      supplier: document.getElementById('expSupplier').value.trim(),
+      category: document.getElementById('expCategory').value,
+      date: document.getElementById('expDate').value,
+      quantity: qty, pricePerUnit: price, totalCost: qty * price,
+      notes: document.getElementById('expNotes').value.trim()
+    };
+    if (!data.itemName || !data.category || !data.date || !qty || !price) {
+      Utils.toast('Fill all required fields', 'error'); return;
+    }
+    try {
+      await DB.add('expenses', data);
+      Utils.toast('Expense recorded');
+      closeModal('expenseModal');
+      document.getElementById('expenseForm').reset();
+      document.getElementById('expDate').value = Utils.today();
+    } catch(err) { Utils.toast('Failed: ' + err.message, 'error'); }
+  });
+
+  document.querySelectorAll('[data-cat]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('[data-cat]').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentCat = btn.dataset.cat;
+      renderExpenses();
+    });
+  });
+
+  AuthGuard.protect((user) => {
+    document.getElementById('authLoading').style.display = 'none';
+    document.getElementById('mainContent').style.display = 'flex';
+    document.getElementById('mainContent').style.flexDirection = 'column';
+    const email = user.email;
+    const name = email.split('@')[0].replace(/[._]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    document.getElementById('userName').textContent = name;
+    document.getElementById('userEmail').textContent = email;
+    document.getElementById('userAvatar').textContent = name[0].toUpperCase();
+    document.getElementById('expDate').value = Utils.today();
+
+    DB.listen('expenses', (data) => {
+      allExpenses = data;
+      renderExpenses();
+      updateSummary();
+    });
+  });
+</script>
+</body>
+</html>
